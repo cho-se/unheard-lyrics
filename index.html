@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="simple">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unheard Lyrics — Próximamente / Coming soon</title>
+  <meta name="description" content="Catálogo comunitario de letras sincronizadas para el ecosistema Unheard. Próximamente / Coming soon." />
+  <link rel="icon" type="image/svg+xml" href="https://cho-se.github.io/unheard/assets/brand/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif:wght@500&family=Plus+Jakarta+Sans:wght@400;500&display=swap" rel="stylesheet" />
+  <script>
+    try {
+      var t = localStorage.getItem("unheard_theme");
+      if (t === "m3" || t === "simple") document.documentElement.setAttribute("data-theme", t);
+    } catch (_) {}
+  </script>
+  <style>
+    :root, html[data-theme="simple"] {
+      --bg: #000000; --surface: #0a0a0a; --fg: #ffffff; --muted: #a3a3a3;
+      --border: rgba(255,255,255,0.28); --accent: #ffffff; --on-accent: #000000;
+      --radius-card: 2px; --radius-btn: 2px;
+    }
+    html[data-theme="m3"] {
+      --bg: #141218; --surface: #1d1b20; --fg: #f2ecf6; --muted: #cac4d0;
+      --border: #3b3842; --accent: #ff8a8a; --on-accent: #2b090b;
+      --radius-card: 28px; --radius-btn: 999px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 1.5rem;
+      background: var(--bg); color: var(--fg);
+      font-family: "Plus Jakarta Sans", system-ui, sans-serif; line-height: 1.6;
+    }
+    main {
+      width: 100%; max-width: 34rem; padding: 2.25rem;
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card);
+    }
+    .tag {
+      display: inline-block; font-family: "JetBrains Mono", monospace; font-size: 0.74rem;
+      letter-spacing: 0.08em; text-transform: uppercase; padding: 0.25rem 0.65rem;
+      border: 1px solid var(--accent); color: var(--accent); border-radius: var(--radius-btn);
+    }
+    h1 {
+      font-family: "Noto Serif", Georgia, serif; font-weight: 500;
+      font-size: clamp(1.9rem, 5vw, 2.5rem); margin: 1rem 0 0.5rem; line-height: 1.15;
+    }
+    p { margin: 0 0 1rem; color: var(--muted); font-size: 0.98rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.75rem; }
+    a.btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem;
+      padding: 0.75rem 1.2rem; text-decoration: none; font-family: "JetBrains Mono", monospace;
+      font-size: 0.82rem; font-weight: 600; border-radius: var(--radius-btn);
+      border: 1px solid var(--border); color: var(--fg); transition: 160ms ease;
+    }
+    a.btn--primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+    a.btn:hover { opacity: 0.88; }
+  </style>
+</head>
+<body>
+  <main>
+    <span class="tag">Próximamente · Coming soon</span>
+    <h1>Unheard Lyrics</h1>
+    <p>Estamos preparando el catálogo comunitario abierto de letras sincronizadas para todo el ecosistema Unheard.</p>
+    <p>The community catalog of synchronized lyrics for the Unheard ecosystem is on its way.</p>
+    <div class="actions">
+      <a class="btn btn--primary" href="https://cho-se.github.io/unheard/">← Volver a Unheard</a>
+      <a class="btn" href="https://cho-se.github.io/unwritten/">Abrir Unwritten ↗</a>
+    </div>
+  </main>
+</body>
+</html>
