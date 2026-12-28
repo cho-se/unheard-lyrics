@@ -1,72 +1,597 @@
 <!DOCTYPE html>
-<html lang="es" data-theme="simple">
+<html lang="es">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Unheard Lyrics — Próximamente / Coming soon</title>
-  <meta name="description" content="Catálogo comunitario de letras sincronizadas para el ecosistema Unheard. Próximamente / Coming soon." />
-  <link rel="icon" type="image/svg+xml" href="https://cho-se.github.io/unheard/assets/brand/favicon.svg" />
+  <title>Unheard Lyrics — Catálogo Comunitario de Letras</title>
+  <meta name="description" content="Catálogo comunitario abierto de letras sincronizadas (.lrc y .txt) para el ecosistema Unheard." />
+  <meta name="theme-color" content="#000000" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Unheard Lyrics" />
+  <meta property="og:description" content="Open community catalog of synchronized lyrics (.lrc & .txt) for Unheard." />
+  <meta property="og:url" content="https://cho-se.github.io/unheard-lyrics/" />
+
+  <link rel="icon" type="image/svg+xml" href="./assets/brand/favicon.svg" />
+  <link rel="apple-touch-icon" href="./assets/brand/unheard-icon-mono.png" />
+
+  <!-- Google Fonts (Latin & Cyrillic): Noto Serif, Plus Jakarta Sans, Noto Sans, JetBrains Mono -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Noto+Serif:wght@500&family=Plus+Jakarta+Sans:wght@400;500&display=swap" rel="stylesheet" />
-  <script>
-    try {
-      var t = localStorage.getItem("unheard_theme");
-      if (t === "m3" || t === "simple") document.documentElement.setAttribute("data-theme", t);
-    } catch (_) {}
-  </script>
-  <style>
-    :root, html[data-theme="simple"] {
-      --bg: #000000; --surface: #0a0a0a; --fg: #ffffff; --muted: #a3a3a3;
-      --border: rgba(255,255,255,0.28); --accent: #ffffff; --on-accent: #000000;
-      --radius-card: 2px; --radius-btn: 2px;
-    }
-    html[data-theme="m3"] {
-      --bg: #141218; --surface: #1d1b20; --fg: #f2ecf6; --muted: #cac4d0;
-      --border: #3b3842; --accent: #ff8a8a; --on-accent: #2b090b;
-      --radius-card: 28px; --radius-btn: 999px;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 1.5rem;
-      background: var(--bg); color: var(--fg);
-      font-family: "Plus Jakarta Sans", system-ui, sans-serif; line-height: 1.6;
-    }
-    main {
-      width: 100%; max-width: 34rem; padding: 2.25rem;
-      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card);
-    }
-    .tag {
-      display: inline-block; font-family: "JetBrains Mono", monospace; font-size: 0.74rem;
-      letter-spacing: 0.08em; text-transform: uppercase; padding: 0.25rem 0.65rem;
-      border: 1px solid var(--accent); color: var(--accent); border-radius: var(--radius-btn);
-    }
-    h1 {
-      font-family: "Noto Serif", Georgia, serif; font-weight: 500;
-      font-size: clamp(1.9rem, 5vw, 2.5rem); margin: 1rem 0 0.5rem; line-height: 1.15;
-    }
-    p { margin: 0 0 1rem; color: var(--muted); font-size: 0.98rem; }
-    .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.75rem; }
-    a.btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem;
-      padding: 0.75rem 1.2rem; text-decoration: none; font-family: "JetBrains Mono", monospace;
-      font-size: 0.82rem; font-weight: 600; border-radius: var(--radius-btn);
-      border: 1px solid var(--border); color: var(--fg); transition: 160ms ease;
-    }
-    a.btn--primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-    a.btn:hover { opacity: 0.88; }
-  </style>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans:wght@400;500;600;700&family=Noto+Serif:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./css/styles.css?v=20261227a" />
 </head>
 <body>
-  <main>
-    <span class="tag">Próximamente · Coming soon</span>
-    <h1>Unheard Lyrics</h1>
-    <p>Estamos preparando el catálogo comunitario abierto de letras sincronizadas para todo el ecosistema Unheard.</p>
-    <p>The community catalog of synchronized lyrics for the Unheard ecosystem is on its way.</p>
-    <div class="actions">
-      <a class="btn btn--primary" href="https://cho-se.github.io/unheard/">← Volver a Unheard</a>
-      <a class="btn" href="https://cho-se.github.io/unwritten/">Abrir Unwritten ↗</a>
+  <!-- Fullscreen Fixed Ambient WebGL Shader Stage (128x128 internal resolution) -->
+  <div id="ambient-stage" class="ambient-stage" aria-hidden="true">
+    <canvas id="ambient-gl-canvas" class="ambient-gl-canvas" width="128" height="128"></canvas>
+    <div id="ambient-css-fallback" class="ambient-css-fallback" hidden></div>
+    <div class="ambient-scrim"></div>
+  </div>
+
+  <div class="app-shell">
+    <!-- ==================================================================
+         1. HEADER
+         ================================================================== -->
+    <header class="site-header">
+      <div class="container site-header__inner">
+        <a href="./" id="brand-home-link" class="brand-logo" aria-label="Unheard Lyrics">
+          <span class="brand-logo__title">Unheard Lyrics</span>
+          <img src="./assets/brand/icon-white.svg" alt="" class="brand-logo__icon" width="38" height="38" />
+        </a>
+
+        <div class="header-right">
+          <nav class="eco-nav" aria-label="Unheard Ecosystem">
+            <a href="https://cho-se.github.io/unheard/" class="eco-nav__link" data-i18n="navUnheard">Unheard</a>
+            <a href="https://cho-se.github.io/unwritten/" class="eco-nav__link" data-i18n="navUnwritten">Unwritten</a>
+          </nav>
+
+          <div class="select-wrap">
+            <select id="lang-select" class="neo-select" data-i18n-aria="langLabel" aria-label="Idioma">
+              <option value="es">ES</option>
+              <option value="en">EN</option>
+              <option value="pt">PT</option>
+              <option value="id">ID</option>
+              <option value="ru">RU</option>
+            </select>
+          </div>
+
+          <button type="button" id="account-trigger-btn" class="btn btn--compact account-btn">
+            <span data-i18n="btnAccount">Entrar / Cuenta</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ==================================================================
+         2. EXPLORER & COMMUNITY FEED VIEW
+         ================================================================== -->
+    <main id="catalog-view">
+      <section class="catalog-hero">
+        <div class="container catalog-hero__grid">
+          <div class="catalog-hero__copy">
+            <span class="mono-tag" data-i18n="heroTag">CATÁLOGO COMUNITARIO · LRC &amp; TXT</span>
+            <h1 class="catalog-hero__title" data-i18n="heroTitle">Letras reales, sincronizadas por oyentes.</h1>
+            <p class="catalog-hero__lead" data-i18n="heroLead">
+              Explora, vota y comparte letras para cualquier pista de YouTube Music. La versión con más votos es la que aparece primero en la app de Unheard.
+            </p>
+          </div>
+
+          <div class="catalog-hero__actions">
+            <button type="button" id="btn-open-upload" class="btn btn--primary">
+              <span data-i18n="btnUploadLyric">+ Subir letra</span>
+            </button>
+            <a
+              href="https://cho-se.github.io/unwritten/"
+              class="btn btn--hard"
+              target="_blank"
+              rel="noopener noreferrer"
+              data-i18n="btnGenerateAi"
+            >
+              Generar con IA en Unwritten ↗
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <section class="feed-section">
+        <div class="container">
+          <div class="explorer-toolbar">
+            <div class="search-box">
+              <span class="search-box__icon" aria-hidden="true">/</span>
+              <input
+                id="search-input"
+                class="search-box__input"
+                type="search"
+                autocomplete="off"
+                spellcheck="false"
+                data-i18n-placeholder="searchPlaceholder"
+                placeholder="Buscar por título, artista o pegar enlace / ID de YouTube..."
+              />
+              <button
+                type="button"
+                id="search-clear-btn"
+                class="search-box__clear"
+                data-i18n-aria="searchClearAria"
+                aria-label="Limpiar búsqueda"
+                hidden
+              >
+                ×
+              </button>
+            </div>
+
+            <div class="filter-tabs" role="tablist">
+              <button
+                type="button"
+                class="filter-tab is-active"
+                data-filter="votes"
+                data-i18n="sortVotes"
+              >
+                Más votadas
+              </button>
+              <button
+                type="button"
+                class="filter-tab"
+                data-filter="recent"
+                data-i18n="sortRecent"
+              >
+                Recientes
+              </button>
+              <button
+                type="button"
+                class="filter-tab"
+                id="filter-tab-mine"
+                data-filter="mine"
+                data-i18n="sortMine"
+              >
+                Mis letras
+              </button>
+            </div>
+          </div>
+
+          <div id="feed-loading" class="state-box" hidden>
+            <p class="mono-tag" data-i18n="loadingFeed">Cargando catálogo...</p>
+          </div>
+
+          <div id="feed-empty" class="state-box" hidden>
+            <h2 id="feed-empty-title" class="state-box__title" data-i18n="emptyFeedTitle">Aún no hay letras aquí</h2>
+            <p id="feed-empty-desc" class="state-box__desc" data-i18n="emptyFeedDesc">
+              Sé la primera persona en subir una letra sincronizada o transcríbela desde el audio en Unwritten.
+            </p>
+            <button type="button" id="btn-empty-upload" class="btn btn--primary">
+              <span data-i18n="btnUploadLyric">+ Subir letra</span>
+            </button>
+          </div>
+
+          <div id="lyrics-grid" class="lyrics-grid"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================================================================
+         4. LYRIC VIEWER / YOUTUBE SYNC PLAYER VIEW
+         ================================================================== -->
+    <section id="viewer-view" class="viewer-section" hidden>
+      <div class="container">
+        <div class="viewer-topbar">
+          <button type="button" id="btn-back-catalog" class="btn btn--compact btn--hard" data-i18n="btnBackCatalog">
+            ← Volver al catálogo
+          </button>
+
+          <div class="viewer-topbar__right">
+            <button type="button" id="btn-toggle-shader" class="btn btn--compact">
+              Shader: ON
+            </button>
+          </div>
+        </div>
+
+        <div id="viewer-versions-bar" class="versions-bar" hidden>
+          <span class="versions-bar__label" data-i18n="versionsLabel">Versiones comunitarias:</span>
+          <div id="viewer-versions-list" class="reader-toolbar__group"></div>
+        </div>
+
+        <div class="viewer-layout">
+          <!-- Sticky Player & Metadata Sidebar -->
+          <aside class="viewer-sidebar">
+            <div class="player-frame">
+              <div id="yt-player-mount" class="yt-mount"></div>
+              <div id="yt-fallback-box" class="yt-fallback" hidden>
+                <p class="yt-fallback__title" data-i18n="ytEmbedFallbackTitle">
+                  Reproducción embebida desactivada por el propietario
+                </p>
+                <p class="yt-fallback__desc" data-i18n="ytEmbedFallbackDesc">
+                  Puedes escuchar la pista directamente en YouTube Music mientras lees la letra.
+                </p>
+                <div class="yt-fallback__actions">
+                  <a id="yt-fallback-ytm" href="#" target="_blank" rel="noopener noreferrer" class="btn btn--compact btn--primary" data-i18n="ytOpenYtMusic">
+                    Abrir en YouTube Music ↗
+                  </a>
+                  <a id="yt-fallback-yt" href="#" target="_blank" rel="noopener noreferrer" class="btn btn--compact" data-i18n="ytOpenYoutube">
+                    Abrir en YouTube ↗
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <div class="viewer-meta">
+              <div class="viewer-meta__top">
+                <div>
+                  <h1 id="viewer-title" class="viewer-meta__title">—</h1>
+                  <p id="viewer-artist" class="viewer-meta__artist">—</p>
+                </div>
+                <span id="viewer-format-badge" class="mono-tag">LRC</span>
+              </div>
+
+              <div class="viewer-meta__row">
+                <div class="author-chip">
+                  <img id="viewer-author-avatar" class="avatar-mini" src="./assets/avatars/star-guitar.svg" alt="" width="22" height="22" />
+                  <span id="viewer-author-name">@unheard</span>
+                </div>
+
+                <button type="button" id="viewer-vote-btn" class="vote-btn" data-i18n-aria="voteAria">
+                  <span aria-hidden="true">▲</span>
+                  <span id="viewer-vote-count">0</span>
+                </button>
+              </div>
+
+              <div id="viewer-owner-actions" class="owner-actions" hidden>
+                <button type="button" id="btn-edit-lyric" class="btn btn--compact" data-i18n="btnEditLyric">
+                  Editar
+                </button>
+                <button type="button" id="btn-delete-lyric" class="btn btn--compact btn--danger" data-i18n="btnDeleteLyric">
+                  Eliminar
+                </button>
+              </div>
+            </div>
+          </aside>
+
+          <!-- Synchronized Lyrics Reader -->
+          <div class="viewer-reader">
+            <div class="reader-toolbar">
+              <div class="reader-toolbar__group">
+                <button type="button" id="btn-toggle-timestamps" class="btn btn--compact">
+                  [00:00.00]: ON
+                </button>
+              </div>
+
+              <div class="reader-toolbar__group">
+                <button type="button" id="btn-copy-lyric" class="btn btn--compact" data-i18n="btnCopyLyric">
+                  Copiar letra
+                </button>
+                <button type="button" id="btn-download-lyric" class="btn btn--compact">
+                  Descargar .lrc
+                </button>
+                <button type="button" id="btn-copy-link" class="btn btn--compact" data-i18n="btnCopyLink">
+                  Copiar enlace
+                </button>
+              </div>
+            </div>
+
+            <p id="viewer-sync-hint" class="reader-hint" data-i18n="syncHintLrc">
+              Haz clic en cualquier verso para saltar a ese segundo exacto.
+            </p>
+
+            <div id="viewer-lyrics-lines" class="lyrics-lines"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         FOOTER
+         ================================================================== -->
+    <footer class="site-footer">
+      <div class="container site-footer__inner">
+        <span data-i18n="footerNote">Catálogo comunitario libre de anuncios y rastreadores. Código público en GitHub.</span>
+        <div class="reader-toolbar__group">
+          <a href="https://cho-se.github.io/unheard/" class="eco-nav__link">Unheard</a>
+          <a href="https://cho-se.github.io/unwritten/" class="eco-nav__link">Unwritten</a>
+          <a href="https://github.com/cho-se/unheard-lyrics" target="_blank" rel="noopener noreferrer" class="eco-nav__link" data-i18n="footerRepo">
+            Código en GitHub ↗
+          </a>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ====================================================================
+       3. UPLOAD / EDIT LYRIC MODAL
+       ==================================================================== -->
+  <div
+    id="upload-modal-backdrop"
+    class="modal-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="upload-modal-title"
+    hidden
+  >
+    <div class="modal-card modal-card--wide">
+      <div class="modal-header">
+        <h2 id="upload-modal-title" class="modal-title" data-i18n="uploadModalTitleNew">
+          Subir letra a Unheard Lyrics
+        </h2>
+        <button type="button" id="upload-modal-close" class="modal-close" data-i18n-aria="modalCloseAria" aria-label="Cerrar ventana">
+          ×
+        </button>
+      </div>
+
+      <form id="lyric-form" novalidate>
+        <div class="form-field">
+          <label for="lyric-yt-input" class="form-label" data-i18n="fieldYtUrlLabel">
+            Enlace exacto de YouTube o YouTube Music
+          </label>
+          <input
+            id="lyric-yt-input"
+            class="neo-input"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            data-i18n-placeholder="fieldYtUrlPlaceholder"
+            placeholder="https://music.youtube.com/watch?v=... o https://youtu.be/..."
+            required
+          />
+          <p class="field-hint" data-i18n="fieldYtUrlHint">
+            Soporta enlaces de YouTube Music, YouTube, youtu.be, Shorts o el ID de 11 caracteres.
+          </p>
+
+          <div id="yt-preview-strip" class="yt-preview-strip" hidden>
+            <img id="yt-preview-img" src="" alt="" width="88" height="50" />
+            <div>
+              <span class="field-hint" data-i18n="detectedTrackId">ID detectado:</span>
+              <br />
+              <code id="yt-preview-id">-----------</code>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label for="lyric-title-input" class="form-label" data-i18n="fieldTitleLabel">
+              Título de la canción
+            </label>
+            <input
+              id="lyric-title-input"
+              class="neo-input"
+              type="text"
+              maxlength="300"
+              data-i18n-placeholder="fieldTitlePlaceholder"
+              placeholder="Ej. Canción sin nombre"
+              required
+            />
+          </div>
+
+          <div class="form-field">
+            <label for="lyric-artist-input" class="form-label" data-i18n="fieldArtistLabel">
+              Artista
+            </label>
+            <input
+              id="lyric-artist-input"
+              class="neo-input"
+              type="text"
+              maxlength="300"
+              data-i18n-placeholder="fieldArtistPlaceholder"
+              placeholder="Ej. Artista independiente"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="lyric-format-select" class="form-label" data-i18n="fieldFormatLabel">Formato</label>
+          <div class="select-wrap" style="width: 100%;">
+            <select id="lyric-format-select" class="neo-select" style="width: 100%; padding: 0.62rem 0.8rem;">
+              <option value="lrc" data-i18n="formatLrcOption">LRC — Sincronizada [00:00.00]</option>
+              <option value="txt" data-i18n="formatTxtOption">TXT — Letra plana</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-field">
+          <div class="form-label-row">
+            <label for="lyric-content-input" class="form-label" data-i18n="fieldContentLabel">
+              Contenido de la letra
+            </label>
+            <div>
+              <input id="lyric-file-input" type="file" accept=".lrc,.txt,text/plain" hidden />
+              <button type="button" id="btn-load-lyric-file" class="btn btn--compact" data-i18n="btnLoadFile">
+                Cargar archivo .lrc / .txt
+              </button>
+            </div>
+          </div>
+
+          <textarea
+            id="lyric-content-input"
+            class="neo-textarea"
+            spellcheck="false"
+            data-i18n-placeholder="contentPlaceholder"
+            placeholder="[00:12.40] Primera línea de la canción..."
+            required
+          ></textarea>
+        </div>
+
+        <div id="lyric-form-status" class="status-banner" role="alert" hidden></div>
+
+        <button type="submit" id="lyric-submit-btn" class="btn btn--primary btn--full">
+          <span id="lyric-submit-label" data-i18n="btnSaveNewLyric">Publicar letra</span>
+        </button>
+      </form>
     </div>
-  </main>
+  </div>
+
+  <!-- ====================================================================
+       ACCOUNT MODAL (Shared `unheard_token`)
+       ==================================================================== -->
+  <div
+    id="account-modal-backdrop"
+    class="modal-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="acc-modal-title"
+    hidden
+  >
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="acc-modal-title" class="modal-title" data-i18n="accModalTitle">Cuenta Unheard</h2>
+        <button type="button" id="acc-modal-close" class="modal-close" data-i18n-aria="modalCloseAria" aria-label="Cerrar ventana">
+          ×
+        </button>
+      </div>
+
+      <div id="auth-required-banner" class="status-banner" data-i18n="authRequiredNotice" hidden>
+        Inicia sesión o crea tu llave ligera de Unheard para subir o votar letras.
+      </div>
+
+      <!-- Auth Tabs -->
+      <div id="acc-view-auth">
+        <p class="modal-subtitle" data-i18n="accModalSubtitle">
+          Usa la misma llave UNH-XXXX-XXXX de todo el ecosistema Unheard. Sin correo ni contraseña.
+        </p>
+
+        <div class="modal-tabs" role="tablist">
+          <button type="button" role="tab" id="tab-btn-restore" class="modal-tab is-active" aria-selected="true" data-i18n="tabRestore">
+            Ya tengo un código
+          </button>
+          <button type="button" role="tab" id="tab-btn-register" class="modal-tab" aria-selected="false" data-i18n="tabRegister">
+            Crear cuenta
+          </button>
+        </div>
+
+        <section id="panel-restore" role="tabpanel">
+          <form id="restore-form" novalidate>
+            <div class="form-field">
+              <label for="restore-token-input" class="form-label" data-i18n="labelTokenInput">Tu código Unheard</label>
+              <input
+                id="restore-token-input"
+                class="neo-input"
+                type="text"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                data-i18n-placeholder="tokenPlaceholder"
+                placeholder="UNH-XXXX-XXXX"
+                required
+              />
+              <p class="field-hint" data-i18n="tokenRestoreHint">
+                Pega tu código UNH-XXXX-XXXX para activar tu sesión.
+              </p>
+            </div>
+            <div id="restore-status" class="status-banner" role="alert" hidden></div>
+            <button type="submit" id="restore-submit-btn" class="btn btn--primary btn--full" data-i18n="btnSubmitRestore">
+              Iniciar sesión
+            </button>
+          </form>
+        </section>
+
+        <section id="panel-register" role="tabpanel" hidden>
+          <form id="register-form" novalidate>
+            <div class="form-field">
+              <label for="register-username-input" class="form-label" data-i18n="labelUsername">Elige tu @usuario</label>
+              <div class="input-prefix-wrap">
+                <span class="input-prefix">@</span>
+                <input
+                  id="register-username-input"
+                  class="neo-input"
+                  type="text"
+                  minlength="3"
+                  maxlength="20"
+                  autocomplete="off"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  data-i18n-placeholder="usernamePlaceholder"
+                  placeholder="tu_nombre"
+                  required
+                />
+              </div>
+              <p class="field-hint" data-i18n="usernameHint">
+                3 a 20 caracteres: letras, números o guion bajo (_).
+              </p>
+            </div>
+
+            <div class="form-field">
+              <span class="form-label" data-i18n="labelAvatar">Ícono o foto (WebP &lt; 50 KB)</span>
+              <div id="avatar-preset-grid" class="preset-grid" role="radiogroup"></div>
+              <input id="register-photo-input" type="file" accept="image/*" hidden />
+              <button type="button" id="register-photo-btn" class="btn btn--compact" data-i18n="btnUploadPhoto">
+                Subir foto propia
+              </button>
+              <div id="custom-photo-preview" class="custom-photo-preview" hidden>
+                <img id="custom-photo-img" src="" alt="" width="36" height="36" />
+                <span id="custom-photo-note"></span>
+              </div>
+            </div>
+
+            <div id="register-status" class="status-banner" role="alert" hidden></div>
+            <button type="submit" id="register-submit-btn" class="btn btn--primary btn--full" data-i18n="btnSubmitRegister">
+              Crear cuenta y llave
+            </button>
+          </form>
+        </section>
+      </div>
+
+      <!-- One-Time Key View -->
+      <div id="acc-view-key" hidden>
+        <span class="mono-tag" data-i18n="keyCreatedBadge">GUARDA TU LLAVE ÚNICA</span>
+        <h3 class="state-box__title" style="margin-top: 0.85rem;" data-i18n="keyCreatedTitle">
+          Tu código de acceso Unheard
+        </h3>
+        <p class="modal-subtitle" style="margin-top: 0.35rem;" data-i18n="keyCreatedDesc">
+          No pedimos correo ni contraseña, así que guarda este código para no perder tu cuenta.
+        </p>
+        <div class="key-box">
+          <code id="created-key-code">UNH-0000-0000</code>
+        </div>
+        <div class="key-actions">
+          <button type="button" id="btn-copy-created-key" class="btn btn--compact" data-i18n="btnCopyKey">
+            Copiar código
+          </button>
+          <button type="button" id="btn-download-created-key" class="btn btn--compact" data-i18n="btnDownloadKey">
+            Descargar unheard-key.txt
+          </button>
+        </div>
+        <button type="button" id="btn-finish-created-key" class="btn btn--primary btn--full" data-i18n="btnContinueAccount">
+          Continuar
+        </button>
+      </div>
+
+      <!-- Profile View -->
+      <div id="acc-view-profile" hidden>
+        <div class="profile-card">
+          <img id="profile-view-avatar" class="profile-card__avatar" src="./assets/avatars/star-guitar.svg" alt="" width="48" height="48" />
+          <div>
+            <span class="field-hint" data-i18n="profileSignedInAs">Sesión activa</span>
+            <div id="profile-view-handle" style="font-family: var(--font-mono); font-weight: 700;">@unheard</div>
+          </div>
+        </div>
+
+        <input id="profile-photo-input" type="file" accept="image/*" hidden />
+        <button type="button" id="profile-photo-btn" class="btn btn--compact btn--full" data-i18n="profileChangePhoto">
+          Cambiar foto de perfil
+        </button>
+        <div id="profile-status" class="status-banner" role="status" hidden></div>
+
+        <div style="margin-top: 1rem;">
+          <span class="form-label" data-i18n="profileBackupLabel">Tu código de respaldo</span>
+          <div class="key-box">
+            <code id="profile-view-token">UNH-0000-0000</code>
+          </div>
+          <div class="key-actions">
+            <button type="button" id="btn-copy-profile-key" class="btn btn--compact" data-i18n="btnCopyKey">
+              Copiar código
+            </button>
+            <button type="button" id="btn-download-profile-key" class="btn btn--compact" data-i18n="btnDownloadKey">
+              Descargar unheard-key.txt
+            </button>
+          </div>
+        </div>
+
+        <button type="button" id="btn-logout-account" class="btn btn--compact btn--danger btn--full" data-i18n="profileLogoutBtn">
+          Cerrar sesión
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js?v=20261227a"></script>
 </body>
 </html>
