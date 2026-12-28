@@ -20,25 +20,29 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans:wght@400;500;600;700&family=Noto+Serif:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./css/styles.css?v=20261227a" />
+  <link rel="stylesheet" href="./css/styles.css?v=20261228b" />
 </head>
 <body>
-  <!-- Fullscreen Fixed Ambient WebGL Shader Stage (128x128 internal resolution) -->
+  <!-- Fullscreen Fixed Ambient Stage (z-index: 0, pointer-events: none) -->
   <div id="ambient-stage" class="ambient-stage" aria-hidden="true">
-    <canvas id="ambient-gl-canvas" class="ambient-gl-canvas" width="128" height="128"></canvas>
-    <div id="ambient-css-fallback" class="ambient-css-fallback" hidden></div>
+    <canvas id="ambient-gl-canvas" class="ambient-gl-canvas" width="160" height="160"></canvas>
+    <div id="ambient-css-fallback" class="ambient-css-fallback" hidden>
+      <div class="ambient-blob ambient-blob--1"></div>
+      <div class="ambient-blob ambient-blob--2"></div>
+      <div class="ambient-blob ambient-blob--3"></div>
+    </div>
     <div class="ambient-scrim"></div>
   </div>
 
   <div class="app-shell">
     <!-- ==================================================================
-         1. HEADER
+         1. COMPACT RESPONSIVE HEADER ("Lyrics" + guitar)
          ================================================================== -->
     <header class="site-header">
       <div class="container site-header__inner">
         <a href="./" id="brand-home-link" class="brand-logo" aria-label="Unheard Lyrics">
-          <span class="brand-logo__title">Unheard Lyrics</span>
-          <img src="./assets/brand/icon-white.svg" alt="" class="brand-logo__icon" width="38" height="38" />
+          <span class="brand-logo__title">Lyrics</span>
+          <img src="./assets/brand/icon-white.svg" alt="" class="brand-logo__icon" width="36" height="36" />
         </a>
 
         <div class="header-right">
@@ -47,7 +51,7 @@
             <a href="https://cho-se.github.io/unwritten/" class="eco-nav__link" data-i18n="navUnwritten">Unwritten</a>
           </nav>
 
-          <div class="select-wrap">
+          <div class="select-wrap desktop-lang-wrap">
             <select id="lang-select" class="neo-select" data-i18n-aria="langLabel" aria-label="Idioma">
               <option value="es">ES</option>
               <option value="en">EN</option>
@@ -58,16 +62,79 @@
           </div>
 
           <button type="button" id="account-trigger-btn" class="btn btn--compact account-btn">
-            <span data-i18n="btnAccount">Entrar / Cuenta</span>
+            <span data-i18n="btnAccount">Cuenta</span>
+          </button>
+
+          <!-- Mobile Neo-Brutalist Hamburger Button (<= 768px) -->
+          <button
+            type="button"
+            id="mobile-menu-btn"
+            class="mobile-menu-btn"
+            aria-expanded="false"
+            aria-controls="mobile-drawer"
+            data-i18n-aria="menuOpenAria"
+            aria-label="Abrir menú de navegación"
+          >
+            <span class="hamburger-bars" aria-hidden="true">
+              <span></span>
+              <span></span>
+              <span></span>
+            </span>
           </button>
         </div>
       </div>
     </header>
 
+    <!-- Mobile Navigation Drawer (<= 768px) -->
+    <div id="mobile-drawer-backdrop" class="drawer-backdrop" hidden>
+      <aside id="mobile-drawer" class="mobile-drawer" aria-label="Mobile Navigation">
+        <div class="mobile-drawer__head">
+          <span class="mono-tag" data-i18n="menuTitle">Menú</span>
+          <button
+            type="button"
+            id="mobile-drawer-close"
+            class="modal-close"
+            data-i18n-aria="menuCloseAria"
+            aria-label="Cerrar menú"
+          >
+            ×
+          </button>
+        </div>
+
+        <button type="button" id="btn-drawer-upload" class="btn btn--primary btn--full">
+          <span data-i18n="btnUploadLyric">+ Subir letra</span>
+        </button>
+
+        <nav class="mobile-drawer__links" aria-label="Ecosystem Links">
+          <a href="https://cho-se.github.io/unheard/" class="mobile-drawer__link">
+            <span data-i18n="navUnheard">Unheard</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+          <a href="https://cho-se.github.io/unwritten/" class="mobile-drawer__link">
+            <span data-i18n="navUnwritten">Unwritten</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        </nav>
+
+        <div class="mobile-drawer__lang">
+          <label for="mobile-lang-select" class="form-label" data-i18n="langLabel">Idioma</label>
+          <div class="select-wrap" style="width: 100%;">
+            <select id="mobile-lang-select" class="neo-select" style="width: 100%; padding: 0.6rem 0.75rem;">
+              <option value="es">ES · Español</option>
+              <option value="en">EN · English</option>
+              <option value="pt">PT · Português</option>
+              <option value="id">ID · Indonesia</option>
+              <option value="ru">RU · Русский</option>
+            </select>
+          </div>
+        </div>
+      </aside>
+    </div>
+
     <!-- ==================================================================
          2. EXPLORER & COMMUNITY FEED VIEW
          ================================================================== -->
-    <main id="catalog-view">
+    <main id="catalog-view" class="view-panel is-view-active">
       <section class="catalog-hero">
         <div class="container catalog-hero__grid">
           <div class="catalog-hero__copy">
@@ -172,7 +239,7 @@
     <!-- ==================================================================
          4. LYRIC VIEWER / YOUTUBE SYNC PLAYER VIEW
          ================================================================== -->
-    <section id="viewer-view" class="viewer-section" hidden>
+    <section id="viewer-view" class="viewer-section view-panel" hidden>
       <div class="container">
         <div class="viewer-topbar">
           <button type="button" id="btn-back-catalog" class="btn btn--compact btn--hard" data-i18n="btnBackCatalog">
@@ -230,7 +297,7 @@
                 </div>
 
                 <button type="button" id="viewer-vote-btn" class="vote-btn" data-i18n-aria="voteAria">
-                  <span aria-hidden="true">▲</span>
+                  <span class="vote-btn__arrow" aria-hidden="true">▲</span>
                   <span id="viewer-vote-count">0</span>
                 </button>
               </div>
@@ -269,7 +336,7 @@
             </div>
 
             <p id="viewer-sync-hint" class="reader-hint" data-i18n="syncHintLrc">
-              Haz clic en cualquier verso para saltar a ese segundo exacto.
+              Haz clic en cualquier palabra o verso para saltar a ese instante exacto.
             </p>
 
             <div id="viewer-lyrics-lines" class="lyrics-lines"></div>
@@ -336,7 +403,7 @@
           </p>
 
           <div id="yt-preview-strip" class="yt-preview-strip" hidden>
-            <img id="yt-preview-img" src="" alt="" width="88" height="50" />
+            <img id="yt-preview-img" src="" alt="" width="88" height="50" crossorigin="anonymous" />
             <div>
               <span class="field-hint" data-i18n="detectedTrackId">ID detectado:</span>
               <br />
@@ -405,7 +472,7 @@
             class="neo-textarea"
             spellcheck="false"
             data-i18n-placeholder="contentPlaceholder"
-            placeholder="[00:12.40] Primera línea de la canción..."
+            placeholder="[00:12.40] <00:12.40>Primera <00:12.85>línea..."
             required
           ></textarea>
         </div>
@@ -592,6 +659,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=20261227a"></script>
+  <script type="module" src="./js/app.js?v=20261228b"></script>
 </body>
 </html>

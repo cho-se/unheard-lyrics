@@ -26,6 +26,11 @@ function ensureYouTubeIframeApi() {
   return ytApiPromise;
 }
 
+/**
+ * YouTube IFrame Player with 60fps `requestAnimationFrame` high-precision clock interpolation.
+ * Synchronizes `performance.now()` against `player.getCurrentTime()` so word-by-word Enhanced LRC
+ * sweeps smoothly at 60fps without 200ms stutter.
+ */
 export class YouTubeSyncPlayer {
   constructor({ mountId, fallbackId, onTimeUpdate }) {
     this.mountId = mountId;
@@ -34,15 +39,35 @@ export class YouTubeSyncPlayer {
 
     this.player = null;
     this.ready = false;
+    this.isPlaying = false;
     this.currentTrackId = null;
     this.pendingSeek = null;
-    this.pollTimer = 0;
+
+    // 60fps interpolation state
+    this.rafId = 0;
+    this.anchorMediaTime = 0;
+    this.anchorPerfNow = 0;
+    this.playbackRate = 1;
+    this.lastRawPlayerTime = -1;
+    this.lastPlayerPollAt = 0;
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        this.stopRaf();
+      } else if (this.isPlaying) {
+        this.syncAnchorFromPlayer(performance.now(), true);
+        this.startRaf();
+      }
+    });
   }
 
   async loadTrack(trackId) {
-    this.stopPolling();
+    this.stopRaf();
+    this.isPlaying = false;
     this.currentTrackId = trackId;
     this.pendingSeek = null;
+    this.anchorMediaTime = 0;
+    this.lastRawPlayerTime = -1;
     this.setFallbackVisible(false, trackId);
 
     try {
@@ -86,14 +111,24 @@ export class YouTubeSyncPlayer {
           },
           onStateChange: (ev) => {
             if (ev.data === YT.PlayerState.PLAYING) {
-              this.startPolling();
+              this.isPlaying = true;
+              this.syncAnchorFromPlayer(performance.now(), true);
+              this.startRaf();
             } else {
-              this.stopPolling();
-              this.emitCurrentTime();
+              this.isPlaying = false;
+              this.stopRaf();
+              this.syncAnchorFromPlayer(performance.now(), true);
+              if (typeof this.onTimeUpdate === "function") {
+                this.onTimeUpdate(this.anchorMediaTime);
+              }
             }
           },
+          onPlaybackRateChange: () => {
+            this.syncAnchorFromPlayer(performance.now(), true);
+          },
           onError: () => {
-            this.stopPolling();
+            this.isPlaying = false;
+            this.stopRaf();
             this.setFallbackVisible(true, this.currentTrackId);
           },
         },
@@ -103,8 +138,83 @@ export class YouTubeSyncPlayer {
     }
   }
 
+  syncAnchorFromPlayer(now, force = false) {
+    if (!this.player || !this.ready || typeof this.player.getCurrentTime !== "function") {
+      return;
+    }
+    if (!force && now - this.lastPlayerPollAt < 180) {
+      return;
+    }
+    this.lastPlayerPollAt = now;
+
+    try {
+      const rawTime = this.player.getCurrentTime();
+      if (typeof rawTime !== "number" || Number.isNaN(rawTime)) return;
+
+      if (typeof this.player.getPlaybackRate === "function") {
+        this.playbackRate = this.player.getPlaybackRate() || 1;
+      }
+
+      const estimated =
+        this.anchorMediaTime + ((now - this.anchorPerfNow) / 1000) * this.playbackRate;
+      const drift = Math.abs(estimated - rawTime);
+
+      // Re-anchor whenever YouTube publishes a fresh timestamp or user scrubs (> 140ms drift)
+      if (force || rawTime !== this.lastRawPlayerTime || drift > 0.14) {
+        this.lastRawPlayerTime = rawTime;
+        this.anchorMediaTime = rawTime;
+        this.anchorPerfNow = now;
+      }
+    } catch {
+      // Ignore transient iframe read errors
+    }
+  }
+
+  getInterpolatedTime(now) {
+    this.syncAnchorFromPlayer(now, false);
+    if (!this.isPlaying) {
+      return this.anchorMediaTime;
+    }
+    return Math.max(
+      0,
+      this.anchorMediaTime + ((now - this.anchorPerfNow) / 1000) * this.playbackRate
+    );
+  }
+
+  startRaf() {
+    if (this.rafId || document.hidden) return;
+
+    const loop = (now) => {
+      this.rafId = 0;
+      if (!this.isPlaying || document.hidden) return;
+      const smoothTime = this.getInterpolatedTime(now);
+      if (typeof this.onTimeUpdate === "function") {
+        this.onTimeUpdate(smoothTime);
+      }
+      this.rafId = requestAnimationFrame(loop);
+    };
+
+    this.rafId = requestAnimationFrame(loop);
+  }
+
+  stopRaf() {
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
+  }
+
   seekTo(seconds) {
     const target = Math.max(0, Number(seconds) || 0);
+    const now = performance.now();
+    this.anchorMediaTime = target;
+    this.anchorPerfNow = now;
+    this.lastRawPlayerTime = target;
+
+    if (typeof this.onTimeUpdate === "function") {
+      this.onTimeUpdate(target);
+    }
+
     if (!this.player || !this.ready || typeof this.player.seekTo !== "function") {
       this.pendingSeek = target;
       return;
@@ -114,45 +224,14 @@ export class YouTubeSyncPlayer {
       if (typeof this.player.playVideo === "function") {
         this.player.playVideo();
       }
-      if (typeof this.onTimeUpdate === "function") {
-        this.onTimeUpdate(target);
-      }
     } catch {
       // Ignore if iframe blocked playback
     }
   }
 
-  emitCurrentTime() {
-    if (!this.player || !this.ready || typeof this.player.getCurrentTime !== "function") {
-      return;
-    }
-    try {
-      const sec = this.player.getCurrentTime();
-      if (typeof sec === "number" && !Number.isNaN(sec) && typeof this.onTimeUpdate === "function") {
-        this.onTimeUpdate(sec);
-      }
-    } catch {
-      // Ignore transient iframe read errors
-    }
-  }
-
-  startPolling() {
-    if (this.pollTimer) return;
-    this.emitCurrentTime();
-    this.pollTimer = window.setInterval(() => {
-      this.emitCurrentTime();
-    }, 100);
-  }
-
-  stopPolling() {
-    if (this.pollTimer) {
-      clearInterval(this.pollTimer);
-      this.pollTimer = 0;
-    }
-  }
-
   pause() {
-    this.stopPolling();
+    this.isPlaying = false;
+    this.stopRaf();
     if (this.player && this.ready && typeof this.player.pauseVideo === "function") {
       try {
         this.player.pauseVideo();
@@ -163,7 +242,8 @@ export class YouTubeSyncPlayer {
   }
 
   destroyPlayer() {
-    this.stopPolling();
+    this.isPlaying = false;
+    this.stopRaf();
     this.ready = false;
     if (this.player && typeof this.player.destroy === "function") {
       try {

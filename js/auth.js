@@ -3,8 +3,8 @@ import {
   STORAGE_TOKEN_KEY,
   AVATAR_PRESETS,
   resolveAvatarSrc,
-} from "./config.js?v=20261227a";
-import { t, onLanguageChange } from "./i18n.js?v=20261227a";
+} from "./config.js?v=20261228b";
+import { t, onLanguageChange } from "./i18n.js?v=20261228b";
 
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
 const MAX_WEBP_BYTES = 50 * 1024;
@@ -15,6 +15,7 @@ let pendingCustomWebpBlob = null;
 let pendingCustomPreviewUrl = null;
 let pendingAfterAuthCallback = null;
 let lastFocusedBeforeModal = null;
+let accModalCloseTimer = 0;
 const authListeners = new Set();
 
 export function getCurrentUser() {
@@ -248,8 +249,11 @@ export function openAccountModal(withNotice = false) {
   const notice = document.getElementById("auth-required-banner");
   if (!backdrop) return;
 
+  clearTimeout(accModalCloseTimer);
   lastFocusedBeforeModal = document.activeElement;
   backdrop.hidden = false;
+  void backdrop.offsetWidth;
+  backdrop.classList.add("is-open");
   document.body.classList.add("modal-open");
 
   if (notice) {
@@ -270,12 +274,17 @@ export function openAccountModal(withNotice = false) {
 export function closeAccountModal() {
   const backdrop = document.getElementById("account-modal-backdrop");
   if (!backdrop || backdrop.hidden) return;
-  backdrop.hidden = true;
-  if (!document.getElementById("upload-modal-backdrop")?.hidden) {
-    // keep modal-open if upload modal is open
-  } else {
+  backdrop.classList.remove("is-open");
+
+  if (document.getElementById("upload-modal-backdrop")?.hidden !== false) {
     document.body.classList.remove("modal-open");
   }
+
+  clearTimeout(accModalCloseTimer);
+  accModalCloseTimer = window.setTimeout(() => {
+    backdrop.hidden = true;
+  }, 190);
+
   if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === "function") {
     lastFocusedBeforeModal.focus();
   }
