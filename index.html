@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans:wght@400;500;600;700&family=Noto+Serif:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./css/styles.css?v=20261228b" />
+  <link rel="stylesheet" href="./css/styles.css?v=20261228c" />
 </head>
 <body>
   <!-- Fullscreen Fixed Ambient Stage (z-index: 0, pointer-events: none) -->
@@ -261,22 +261,123 @@
         <div class="viewer-layout">
           <!-- Sticky Player & Metadata Sidebar -->
           <aside class="viewer-sidebar">
-            <div class="player-frame">
-              <div id="yt-player-mount" class="yt-mount"></div>
-              <div id="yt-fallback-box" class="yt-fallback" hidden>
-                <p class="yt-fallback__title" data-i18n="ytEmbedFallbackTitle">
-                  Reproducción embebida desactivada por el propietario
-                </p>
-                <p class="yt-fallback__desc" data-i18n="ytEmbedFallbackDesc">
-                  Puedes escuchar la pista directamente en YouTube Music mientras lees la letra.
-                </p>
-                <div class="yt-fallback__actions">
-                  <a id="yt-fallback-ytm" href="#" target="_blank" rel="noopener noreferrer" class="btn btn--compact btn--primary" data-i18n="ytOpenYtMusic">
-                    Abrir en YouTube Music ↗
-                  </a>
-                  <a id="yt-fallback-yt" href="#" target="_blank" rel="noopener noreferrer" class="btn btn--compact" data-i18n="ytOpenYoutube">
-                    Abrir en YouTube ↗
-                  </a>
+            <!-- Hidden local audio file picker shared across all modes -->
+            <input id="local-audio-input" type="file" accept="audio/*" hidden />
+
+            <!-- Mode 1 & Mode 2: Compact Neo-Brutalist Native Audio Player -->
+            <div id="native-player-card" class="native-player">
+              <div class="native-player__head">
+                <img
+                  id="native-player-thumb"
+                  class="native-player__thumb"
+                  src="./assets/brand/unheard-icon-mono.png"
+                  alt=""
+                  width="64"
+                  height="64"
+                  crossorigin="anonymous"
+                />
+                <div class="native-player__info">
+                  <span id="native-player-badge" class="mono-tag native-player__badge" data-i18n="loadingAudio">
+                    Cargando audio...
+                  </span>
+                  <div id="native-player-title" class="native-player__title">—</div>
+                  <div id="native-player-artist" class="native-player__artist">—</div>
+                </div>
+              </div>
+
+              <div class="native-player__progress">
+                <input
+                  id="native-seek-range"
+                  class="neo-range"
+                  type="range"
+                  min="0"
+                  max="1000"
+                  value="0"
+                  step="1"
+                  data-i18n-aria="seekAria"
+                  aria-label="Progreso de reproducción"
+                />
+                <div class="native-player__times">
+                  <span id="native-time-current">00:00</span>
+                  <span id="native-time-duration">00:00</span>
+                </div>
+              </div>
+
+              <div class="native-player__controls">
+                <button
+                  type="button"
+                  id="native-play-btn"
+                  class="btn btn--primary native-play-btn"
+                  data-i18n-aria="playAria"
+                  aria-label="Reproducir"
+                >
+                  <span id="native-play-icon" aria-hidden="true">▶</span>
+                </button>
+
+                <div class="native-volume-wrap">
+                  <button
+                    type="button"
+                    id="native-mute-btn"
+                    class="btn btn--compact native-mute-btn"
+                    data-i18n-aria="muteAria"
+                    aria-label="Silenciar / activar sonido"
+                  >
+                    <span id="native-mute-icon" aria-hidden="true">VOL</span>
+                  </button>
+                  <input
+                    id="native-volume-range"
+                    class="neo-range neo-range--vol"
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.02"
+                    value="1"
+                    aria-label="Volume"
+                  />
+                </div>
+
+                <button
+                  type="button"
+                  id="btn-local-audio"
+                  class="btn btn--compact native-local-btn"
+                  data-i18n="btnLocalAudio"
+                >
+                  Audio local
+                </button>
+              </div>
+            </div>
+
+            <!-- Mode 3: Automatic YouTube IFrame Fallback (mounted/shown ONLY when Mode 1 fails) -->
+            <div id="yt-player-wrapper" class="yt-player-wrapper" hidden>
+              <div class="player-frame">
+                <div id="yt-player-mount" class="yt-mount"></div>
+                <div id="yt-fallback-box" class="yt-fallback" hidden>
+                  <p class="yt-fallback__title" data-i18n="ytEmbedFallbackTitle">
+                    Reproducción embebida desactivada por el propietario
+                  </p>
+                  <p class="yt-fallback__desc" data-i18n="ytEmbedFallbackDesc">
+                    Puedes escuchar la pista directamente en YouTube Music mientras lees la letra.
+                  </p>
+                  <div class="yt-fallback__actions">
+                    <a id="yt-fallback-ytm" href="#" target="_blank" rel="noopener noreferrer" class="btn btn--compact btn--primary" data-i18n="ytOpenYtMusic">
+                      Abrir en YouTube Music ↗
+                    </a>
+                    <a id="yt-fallback-yt" href="#" target="_blank" rel="noopener noreferrer" class="btn btn--compact" data-i18n="ytOpenYoutube">
+                      Abrir en YouTube ↗
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+              <div class="yt-mode-bar">
+                <span class="mono-tag yt-mode-bar__tag" data-i18n="badgeYtFallback">Respaldo: YouTube</span>
+                <div class="yt-mode-bar__actions">
+                  <button type="button" id="btn-retry-adfree" class="btn btn--compact" data-i18n="btnRetryAdFree">
+                    Reintentar sin anuncios
+                  </button>
+                  <button type="button" id="btn-local-audio-yt" class="btn btn--compact" data-i18n="btnLocalAudio">
+                    Audio local
+                  </button>
                 </div>
               </div>
             </div>
@@ -659,6 +760,6 @@
     </div>
   </div>
 
-  <script type="module" src="./js/app.js?v=20261228b"></script>
+  <script type="module" src="./js/app.js?v=20261228c"></script>
 </body>
 </html>

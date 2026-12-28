@@ -3,14 +3,14 @@ import {
   extractYoutubeId,
   getThumbUrl,
   resolveAvatarSrc,
-} from "./config.js?v=20261228b";
+} from "./config.js?v=20261228c";
 import {
   detectInitialLanguage,
   applyTranslations,
   onLanguageChange,
   getLang,
   t,
-} from "./i18n.js?v=20261228b";
+} from "./i18n.js?v=20261228c";
 import {
   initAuth,
   getCurrentUser,
@@ -18,19 +18,20 @@ import {
   onAuthChange,
   requireAuth,
   copyToClipboard,
-} from "./auth.js?v=20261228b";
-import { AmbientShaderController } from "./shader.js?v=20261228b";
+} from "./auth.js?v=20261228c";
+import { AmbientShaderController } from "./shader.js?v=20261228c";
 import {
   parseLyrics,
   detectLrcContent,
   detectEnhancedLrcContent,
   findActiveLineIndex,
   stripLrcTimestamps,
-} from "./lrc.js?v=20261228b";
-import { YouTubeSyncPlayer } from "./player.js?v=20261228b";
+} from "./lrc.js?v=20261228c";
+import { HybridAudioPlayer } from "./player.js?v=20261228c";
 
 const ambientShader = new AmbientShaderController();
-let ytPlayer = null;
+let audioPlayer = null;
+let isSeekingRange = false;
 
 // Feed State
 let currentFilter = "votes";
@@ -57,6 +58,71 @@ function authHeaders(extra = {}) {
   return token
     ? { ...extra, Authorization: `Bearer ${token}` }
     : { ...extra };
+}
+
+function formatClockTime(seconds) {
+  const s = Math.max(0, Math.floor(Number(seconds) || 0));
+  const mins = Math.floor(s / 60);
+  const secs = s % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+function renderHybridPlayerUi(state) {
+  const nativeCard = document.getElementById("native-player-card");
+  const ytWrap = document.getElementById("yt-player-wrapper");
+  const badge = document.getElementById("native-player-badge");
+  const playBtn = document.getElementById("native-play-btn");
+  const playIcon = document.getElementById("native-play-icon");
+  const muteIcon = document.getElementById("native-mute-icon");
+  const volRange = document.getElementById("native-volume-range");
+
+  if (!nativeCard || !ytWrap) return;
+
+  const isYouTube = state.mode === "youtube";
+  nativeCard.hidden = isYouTube;
+  ytWrap.hidden = !isYouTube;
+
+  if (badge) {
+    badge.classList.toggle("is-adfree", state.mode === "native" || state.mode === "local");
+    if (state.mode === "loading") badge.textContent = t("loadingAudio");
+    else if (state.mode === "local") badge.textContent = t("badgeLocalAudio");
+    else badge.textContent = t("badgeAdFree");
+  }
+
+  if (playBtn && playIcon) {
+    const isBusy = state.mode === "loading" || state.buffering;
+    playBtn.classList.toggle("is-loading", isBusy);
+    playBtn.disabled = state.mode === "loading";
+    playIcon.textContent = isBusy ? "···" : state.playing ? "❚❚" : "▶";
+    playBtn.setAttribute("aria-label", state.playing ? t("pauseAria") : t("playAria"));
+  }
+
+  if (muteIcon) {
+    muteIcon.textContent = state.muted || state.volume === 0 ? "MUTE" : "VOL";
+  }
+
+  if (volRange) {
+    const volPct = Math.round((state.muted ? 0 : state.volume) * 100);
+    volRange.value = String(state.muted ? 0 : state.volume);
+    volRange.style.setProperty("--pct", `${volPct}%`);
+  }
+
+  updateNativeProgressBar(state.currentTime, state.duration);
+}
+
+function updateNativeProgressBar(currentSec, durationSec) {
+  const curEl = document.getElementById("native-time-current");
+  const durEl = document.getElementById("native-time-duration");
+  const seekEl = document.getElementById("native-seek-range");
+
+  if (curEl) curEl.textContent = formatClockTime(currentSec);
+  if (durEl) durEl.textContent = formatClockTime(durationSec);
+
+  if (seekEl && !isSeekingRange) {
+    const pct = durationSec > 0 ? Math.min(100, Math.max(0, (currentSec / durationSec) * 100)) : 0;
+    seekEl.value = String(Math.round(pct * 10));
+    seekEl.style.setProperty("--pct", `${pct.toFixed(2)}%`);
+  }
 }
 
 function triggerVotePopAnimation(btn) {
@@ -398,7 +464,7 @@ export function renderViewerLines() {
         wordWrap.addEventListener("click", (e) => {
           e.stopPropagation();
           userScrollingUntil = 0;
-          ytPlayer?.seekTo(w.startTime);
+          audioPlayer?.seekTo(w.startTime);
           updatePlaybackSync(w.startTime, true);
         });
 
@@ -420,7 +486,7 @@ export function renderViewerLines() {
     if (parsedActiveLyrics.isSynced && typeof line.time === "number") {
       row.addEventListener("click", () => {
         userScrollingUntil = 0;
-        ytPlayer?.seekTo(line.time);
+        audioPlayer?.seekTo(line.time);
         updatePlaybackSync(line.time, true);
       });
     }
@@ -601,6 +667,14 @@ export async function openLyricViewer(lyric, opts = {}) {
   document.getElementById("viewer-title").textContent = lyric.title;
   document.getElementById("viewer-artist").textContent = lyric.artist;
 
+  const thumbUrl = getThumbUrl(lyric.track_id);
+  const nativeThumb = document.getElementById("native-player-thumb");
+  if (nativeThumb) nativeThumb.src = thumbUrl;
+  const nativeTitle = document.getElementById("native-player-title");
+  if (nativeTitle) nativeTitle.textContent = lyric.title;
+  const nativeArtist = document.getElementById("native-player-artist");
+  if (nativeArtist) nativeArtist.textContent = lyric.artist;
+
   const av = document.getElementById("viewer-author-avatar");
   if (av) av.src = resolveAvatarSrc(lyric.avatar_url);
   document.getElementById("viewer-author-name").textContent = `@${lyric.username || "unheard"}`;
@@ -627,7 +701,11 @@ export async function openLyricViewer(lyric, opts = {}) {
   updateShaderToggleButton();
 
   if (!opts.keepPlayer) {
-    ytPlayer?.loadTrack(lyric.track_id);
+    audioPlayer?.load(lyric.track_id, {
+      title: lyric.title,
+      artist: lyric.artist,
+      thumbUrl,
+    });
   }
 
   if (!opts.siblings) {
@@ -639,7 +717,7 @@ export function closeLyricViewer(skipHistory = false) {
   activeLyric = null;
   siblingVersions = [];
   renderedLineRefs = [];
-  ytPlayer?.pause();
+  audioPlayer?.pause();
   ambientShader.setViewerActive(false);
 
   const catalogView = document.getElementById("catalog-view");
@@ -830,6 +908,9 @@ function initEvents() {
     updateShaderToggleButton();
     updateTimestampToggleButton();
     updateDownloadButtonLabel();
+    if (audioPlayer && activeLyric) {
+      audioPlayer.emitState();
+    }
     renderFeed();
     if (activeLyric) {
       renderViewerLines();
@@ -1040,6 +1121,67 @@ function initEvents() {
     }
   });
 
+  // Hybrid Audio Player Controls (Modes 1, 2, 3)
+  document.getElementById("native-play-btn")?.addEventListener("click", () => {
+    audioPlayer?.toggle();
+  });
+
+  document.getElementById("native-mute-btn")?.addEventListener("click", () => {
+    audioPlayer?.toggleMute();
+  });
+
+  const volRange = document.getElementById("native-volume-range");
+  volRange?.addEventListener("input", () => {
+    audioPlayer?.setVolume(Number(volRange.value));
+  });
+
+  const seekRange = document.getElementById("native-seek-range");
+  if (seekRange) {
+    const startSeek = () => { isSeekingRange = true; };
+    const previewSeek = () => {
+      const pct = Number(seekRange.value) / 10;
+      seekRange.style.setProperty("--pct", `${pct.toFixed(2)}%`);
+      const dur = audioPlayer?.getDuration() || 0;
+      const previewSec = (pct / 100) * dur;
+      const curEl = document.getElementById("native-time-current");
+      if (curEl) curEl.textContent = formatClockTime(previewSec);
+    };
+    const commitSeek = () => {
+      if (!isSeekingRange) return;
+      isSeekingRange = false;
+      const pct = Number(seekRange.value) / 10;
+      const dur = audioPlayer?.getDuration() || 0;
+      if (dur > 0) {
+        audioPlayer?.seekTo((pct / 100) * dur);
+      }
+    };
+    seekRange.addEventListener("pointerdown", startSeek);
+    seekRange.addEventListener("touchstart", startSeek, { passive: true });
+    seekRange.addEventListener("input", previewSeek);
+    seekRange.addEventListener("change", commitSeek);
+    seekRange.addEventListener("pointerup", commitSeek);
+    seekRange.addEventListener("touchend", commitSeek);
+  }
+
+  const localAudioInput = document.getElementById("local-audio-input");
+  document.getElementById("btn-local-audio")?.addEventListener("click", () => {
+    localAudioInput?.click();
+  });
+  document.getElementById("btn-local-audio-yt")?.addEventListener("click", () => {
+    localAudioInput?.click();
+  });
+  localAudioInput?.addEventListener("change", () => {
+    const file = localAudioInput.files?.[0];
+    if (file) {
+      audioPlayer?.loadLocalFile(file);
+    }
+    localAudioInput.value = "";
+  });
+
+  document.getElementById("btn-retry-adfree")?.addEventListener("click", () => {
+    audioPlayer?.retryAdFree();
+  });
+
   // Viewer Controls
   document.getElementById("btn-back-catalog")?.addEventListener("click", () => {
     closeLyricViewer(false);
@@ -1159,14 +1301,21 @@ window.__UNHEARD_LYRICS_DEBUG__ = {
   openLyricViewer,
   updatePlaybackSync,
   ambientShader,
+  getAudioPlayer: () => audioPlayer,
 };
 
 document.addEventListener("DOMContentLoaded", async () => {
   ambientShader.init();
-  ytPlayer = new YouTubeSyncPlayer({
+  audioPlayer = new HybridAudioPlayer({
     mountId: "yt-player-mount",
     fallbackId: "yt-fallback-box",
-    onTimeUpdate: (sec) => updatePlaybackSync(sec, false),
+    onTimeUpdate: (sec, dur) => {
+      updateNativeProgressBar(sec, dur);
+      updatePlaybackSync(sec, false);
+    },
+    onStateChange: (state) => {
+      renderHybridPlayerUi(state);
+    },
   });
 
   initEvents();

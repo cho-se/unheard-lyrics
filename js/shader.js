@@ -1,4 +1,4 @@
-import { STORAGE_SHADER_KEY, getThumbUrl } from "./config.js?v=20261228b";
+import { STORAGE_SHADER_KEY, getThumbUrl } from "./config.js?v=20261228c";
 
 const INTERNAL_RES = 160;
 const POT_TEX_SIZE = 64;

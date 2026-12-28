@@ -1003,6 +1003,199 @@ textarea {
   overflow: hidden;
 }
 
+/* Mode 1 & Mode 2: Compact Neo-Brutalist Native Audio Player */
+.native-player {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 0.95rem;
+  background-color: #050505;
+  border: 1px solid #ffffff;
+  box-shadow: var(--shadow-hard-sm);
+}
+
+.native-player__head {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.native-player__thumb {
+  width: 4.1rem;
+  height: 4.1rem;
+  object-fit: cover;
+  border: 1px solid #ffffff;
+  background-color: #000000;
+  flex-shrink: 0;
+}
+
+.native-player__info {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+}
+
+.native-player__badge {
+  align-self: flex-start;
+  font-size: 0.65rem;
+  padding: 0.14rem 0.45rem;
+  margin-bottom: 0.12rem;
+}
+
+.native-player__badge.is-adfree {
+  background-color: #ffffff;
+  color: #000000;
+}
+
+.native-player__title {
+  font-family: var(--font-serif);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.native-player__artist {
+  font-size: 0.82rem;
+  color: var(--fg-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.native-player__progress {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.neo-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  margin: 0;
+  cursor: pointer;
+  border: 1px solid #ffffff;
+  background: linear-gradient(
+    90deg,
+    #ffffff 0%,
+    #ffffff var(--pct, 0%),
+    #000000 var(--pct, 0%),
+    #000000 100%
+  );
+  touch-action: none;
+}
+
+.neo-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  background: #ffffff;
+  border: 2px solid #000000;
+  box-shadow: 0 0 0 1px #ffffff;
+  cursor: pointer;
+}
+
+.neo-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 0;
+  background: #ffffff;
+  border: 2px solid #000000;
+  box-shadow: 0 0 0 1px #ffffff;
+  cursor: pointer;
+}
+
+.native-player__times {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--fg-muted);
+}
+
+.native-player__controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: nowrap;
+}
+
+.native-play-btn {
+  min-width: 2.85rem;
+  height: 2.35rem;
+  padding: 0 0.85rem;
+  flex-shrink: 0;
+}
+
+.native-play-btn.is-loading {
+  opacity: 0.72;
+  cursor: wait;
+}
+
+.native-volume-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.native-mute-btn {
+  padding: 0.38rem 0.5rem;
+  font-size: 0.68rem;
+  flex-shrink: 0;
+}
+
+.neo-range--vol {
+  max-width: 5.5rem;
+}
+
+.native-local-btn {
+  flex-shrink: 0;
+  padding: 0.42rem 0.65rem;
+  font-size: 0.72rem;
+}
+
+/* Mode 3: YouTube Fallback Strip */
+.yt-player-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.yt-mode-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--border-dim);
+  background-color: rgba(0, 0, 0, 0.78);
+}
+
+.yt-mode-bar__tag {
+  align-self: flex-start;
+  font-size: 0.68rem;
+}
+
+.yt-mode-bar__actions {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.yt-mode-bar__actions .btn {
+  flex: 1 1 auto;
+}
+
 .yt-mount,
 .yt-mount iframe {
   width: 100%;
@@ -1748,5 +1941,9 @@ textarea {
 
   .brand-logo__title {
     font-size: 1.15rem;
+  }
+
+  .neo-range--vol {
+    display: none;
   }
 }

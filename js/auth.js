@@ -3,8 +3,8 @@ import {
   STORAGE_TOKEN_KEY,
   AVATAR_PRESETS,
   resolveAvatarSrc,
-} from "./config.js?v=20261228b";
-import { t, onLanguageChange } from "./i18n.js?v=20261228b";
+} from "./config.js?v=20261228c";
+import { t, onLanguageChange } from "./i18n.js?v=20261228c";
 
 const USERNAME_RE = /^[A-Za-z0-9_]{3,20}$/;
 const MAX_WEBP_BYTES = 50 * 1024;
