@@ -3,14 +3,14 @@ import {
   extractYoutubeId,
   getThumbUrl,
   resolveAvatarSrc,
-} from "./config.js?v=20261228c";
+} from "./config.js?v=20261228d";
 import {
   detectInitialLanguage,
   applyTranslations,
   onLanguageChange,
   getLang,
   t,
-} from "./i18n.js?v=20261228c";
+} from "./i18n.js?v=20261228d";
 import {
   initAuth,
   getCurrentUser,
@@ -18,16 +18,16 @@ import {
   onAuthChange,
   requireAuth,
   copyToClipboard,
-} from "./auth.js?v=20261228c";
-import { AmbientShaderController } from "./shader.js?v=20261228c";
+} from "./auth.js?v=20261228d";
+import { AmbientShaderController } from "./shader.js?v=20261228d";
 import {
   parseLyrics,
   detectLrcContent,
   detectEnhancedLrcContent,
   findActiveLineIndex,
   stripLrcTimestamps,
-} from "./lrc.js?v=20261228c";
-import { HybridAudioPlayer } from "./player.js?v=20261228c";
+} from "./lrc.js?v=20261228d";
+import { HybridAudioPlayer } from "./player.js?v=20261228d";
 
 const ambientShader = new AmbientShaderController();
 let audioPlayer = null;

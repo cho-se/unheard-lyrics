@@ -1,4 +1,4 @@
-import { API_BASE_URL, getThumbUrl } from "./config.js?v=20261228c";
+import { API_BASE_URL, getThumbUrl } from "./config.js?v=20261228d";
 
 let ytApiPromise = null;
 
@@ -28,29 +28,49 @@ function ensureYouTubeIframeApi() {
   return ytApiPromise;
 }
 
-function pickBestDirectStream(candidates) {
-  let best = null;
-  let bestScore = -1;
-  for (const c of candidates) {
-    if (!c.url || !/^https?:\/\//i.test(c.url)) continue;
-    const m = (c.mimeType || "").toLowerCase();
-    let score = 0;
-    if (m.includes("audio/mp4") || m.includes("m4a")) score += 1000;
-    else if (m.includes("audio/webm") || m.includes("opus")) score += 500;
-    else if (m.startsWith("audio/")) score += 100;
-    else continue;
+function scoreStreamCandidate(c) {
+  if (!c || !c.url || !/^https?:\/\//i.test(c.url)) return -1;
+  const m = (c.mimeType || "").toLowerCase();
+  let score = 0;
+  if (m.includes("audio/mp4") || m.includes("m4a")) score += 1000;
+  else if (m.includes("audio/webm") || m.includes("opus")) score += 500;
+  else if (m.startsWith("audio/")) score += 100;
+  else return -1;
 
-    const kbps = c.bitrate > 1000 ? c.bitrate / 1000 : c.bitrate;
-    if (kbps >= 115 && kbps <= 175) score += 300 - Math.abs(144 - kbps);
-    else if (kbps > 175) score += 220;
-    else score += kbps;
+  const kbps = c.bitrate > 1000 ? c.bitrate / 1000 : c.bitrate;
+  if (kbps >= 115 && kbps <= 175) score += 300 - Math.abs(144 - kbps);
+  else if (kbps > 175) score += 220;
+  else score += kbps;
+  return score;
+}
 
-    if (score > bestScore) {
-      bestScore = score;
-      best = c;
+function rankDirectStreams(candidates) {
+  return candidates
+    .filter((c) => scoreStreamCandidate(c) >= 0)
+    .sort((a, b) => scoreStreamCandidate(b) - scoreStreamCandidate(a));
+}
+
+function toInvidiousLocalStreamUrl(rawUrl, base) {
+  if (!rawUrl) return "";
+  try {
+    const resolved = rawUrl.startsWith("/") ? new URL(rawUrl, base) : new URL(rawUrl);
+    const baseUrl = new URL(base);
+    if (resolved.hostname.endsWith("googlevideo.com") || resolved.hostname !== baseUrl.hostname) {
+      const proxied = new URL(resolved.pathname + resolved.search, baseUrl.origin);
+      proxied.searchParams.set("local", "true");
+      return proxied.toString();
     }
+    resolved.searchParams.set("local", "true");
+    return resolved.toString();
+  } catch {
+    if (rawUrl.startsWith("/")) {
+      const sep = rawUrl.includes("?") ? "&" : "?";
+      return rawUrl.includes("local=true")
+        ? `${base}${rawUrl}`
+        : `${base}${rawUrl}${sep}local=true`;
+    }
+    return rawUrl;
   }
-  return best;
 }
 
 async function fetchJsonWithTimeout(url, ms) {
@@ -66,55 +86,68 @@ async function fetchJsonWithTimeout(url, ms) {
 }
 
 /**
- * Last-resort fast (2000ms) direct browser CORS fallback to 2 public instances
- * when the Worker returns 503 (e.g. datacenter IP rate-limited).
+ * Resolves playable proxied audio stream URLs directly from the browser
+ * (Invidious obligatorily with &local=true + Piped proxied audioStreams).
  */
-async function resolveDirectBrowserFallback(trackId) {
-  const invDirect = async () => {
-    const base = "https://yt.chocolatemoo53.com";
+async function resolveDirectBrowserStreams(trackId) {
+  const invBases = ["https://yt.chocolatemoo53.com", "https://inv.nadeko.net"];
+  const pipedBases = ["https://api.piped.private.coffee", "https://pipedapi.ducks.party"];
+
+  const invTasks = invBases.map(async (base) => {
     const data = await fetchJsonWithTimeout(
-      `${base}/api/v1/videos/${encodeURIComponent(trackId)}?fields=adaptiveFormats,lengthSeconds`,
-      2000
+      `${base}/api/v1/videos/${encodeURIComponent(trackId)}?local=true`,
+      2600
     );
+    const dur = Number(data.lengthSeconds || 0);
     const list = (Array.isArray(data.adaptiveFormats) ? data.adaptiveFormats : [])
       .filter((f) => f && typeof f.type === "string" && f.type.toLowerCase().startsWith("audio/") && f.url)
       .map((f) => ({
-        url: f.url.startsWith("/") ? `${base}${f.url}` : f.url,
+        url: toInvidiousLocalStreamUrl(f.url, base),
         mimeType: f.type,
         bitrate: Number(f.bitrate || 0),
-        duration: Number(data.lengthSeconds || 0),
-        source: "browser:invidious",
+        duration: dur,
+        source: `browser:invidious:${base}`,
       }));
-    const best = pickBestDirectStream(list);
-    if (!best) throw new Error("no_inv_stream");
-    return best;
-  };
+    list.push({
+      url: `${base}/latest_version?id=${encodeURIComponent(trackId)}&itag=140&local=true`,
+      mimeType: "audio/mp4",
+      bitrate: 128000,
+      duration: dur,
+      source: `browser:invidious:${base}`,
+    });
+    const ranked = rankDirectStreams(list);
+    if (!ranked.length) throw new Error("no_inv_stream");
+    return ranked;
+  });
 
-  const pipedDirect = async () => {
-    const base = "https://api.piped.private.coffee";
+  const pipedTasks = pipedBases.map(async (base) => {
     const data = await fetchJsonWithTimeout(
       `${base}/streams/${encodeURIComponent(trackId)}`,
-      2000
+      2600
     );
+    const dur = Number(data.duration || 0);
     const list = (Array.isArray(data.audioStreams) ? data.audioStreams : [])
       .filter((s) => s && !s.videoOnly && s.url && String(s.mimeType || "").toLowerCase().startsWith("audio/"))
       .map((s) => ({
         url: s.url,
         mimeType: s.mimeType,
         bitrate: Number(s.bitrate || 0),
-        duration: Number(data.duration || 0),
-        source: "browser:piped",
+        duration: dur,
+        source: `browser:piped:${base}`,
       }));
-    const best = pickBestDirectStream(list);
-    if (!best) throw new Error("no_piped_stream");
-    return best;
-  };
+    const ranked = rankDirectStreams(list);
+    if (!ranked.length) throw new Error("no_piped_stream");
+    return ranked;
+  });
 
-  try {
-    return await Promise.any([invDirect(), pipedDirect()]);
-  } catch {
-    return null;
+  const settled = await Promise.allSettled([...invTasks, ...pipedTasks]);
+  const combined = [];
+  for (const s of settled) {
+    if (s.status === "fulfilled" && Array.isArray(s.value)) {
+      combined.push(...s.value);
+    }
   }
+  return rankDirectStreams(combined);
 }
 
 /**
@@ -143,9 +176,13 @@ export class HybridAudioPlayer {
     this.volume = 1;
     this.muted = false;
     this.nativeDurationHint = 0;
+    this.streamCandidates = [];
+    this.streamIndex = 0;
+    this.wantAutoPlayOnRecover = false;
 
-    // Native <audio> element
+    // Native <audio> element — MUST NOT set crossOrigin="anonymous" so proxied streams aren't CORS-blocked
     this.audio = new Audio();
+    this.audio.removeAttribute("crossorigin");
     this.audio.preload = "metadata";
     this.audio.volume = this.volume;
 
@@ -208,7 +245,15 @@ export class HybridAudioPlayer {
     });
 
     this.audio.addEventListener("waiting", () => {
+      // Never drop to YouTube on transient waiting/stalled; just report buffering
       this.emitState({ buffering: true });
+    });
+
+    this.audio.addEventListener("stalled", () => {
+      // Do not trigger fallback on stalled; wait for stream recovery or genuine error
+      if (this.isPlaying()) {
+        this.emitState({ buffering: true });
+      }
     });
 
     this.audio.addEventListener("canplay", () => {
@@ -216,10 +261,11 @@ export class HybridAudioPlayer {
     });
 
     this.audio.addEventListener("error", () => {
-      // If Mode 1 (<audio> from remote URL) fails (e.g. IP-locked or expired), automatically fall back to Mode 3 (YouTube)
-      if (this.mode === "native" && this.trackId) {
-        this.activateYouTubeFallback(this.trackId, this.loadGeneration);
+      // Only react to genuine media error when a remote stream src is actually set
+      if (this.mode !== "native" || !this.trackId || !this.audio.getAttribute("src")) {
+        return;
       }
+      this.advanceStreamOrFallback(this.loadGeneration);
     });
   }
 
@@ -344,46 +390,91 @@ export class HybridAudioPlayer {
       thumbUrl: meta.thumbUrl || getThumbUrl(trackId),
     };
     this.nativeDurationHint = 0;
+    this.streamCandidates = [];
+    this.streamIndex = 0;
+    this.wantAutoPlayOnRecover = false;
     this.mode = "loading";
     this.setYtFallbackVisible(false, trackId);
     this.updateMediaSessionMetadata();
     this.emitState({ buffering: true });
 
-    // Step 1: Query Cloudflare Worker /api/audio/:trackId
-    let resolved = null;
-    try {
-      const data = await fetchJsonWithTimeout(
-        `${API_BASE_URL}/api/audio/${encodeURIComponent(trackId)}`,
-        5800
-      );
-      if (data && data.url) {
-        resolved = data;
+    // Query Cloudflare Worker /api/audio/:trackId AND browser direct &local=true resolvers in parallel
+    const workerTask = fetchJsonWithTimeout(
+      `${API_BASE_URL}/api/audio/${encodeURIComponent(trackId)}`,
+      4000
+    ).catch(() => null);
+    const directTask = resolveDirectBrowserStreams(trackId).catch(() => []);
+
+    const [workerData, directList] = await Promise.all([workerTask, directTask]);
+    if (gen !== this.loadGeneration) return;
+
+    const candidateUrls = [];
+    const pushUnique = (u) => {
+      if (u && typeof u === "string" && /^https?:\/\//i.test(u) && !candidateUrls.includes(u)) {
+        candidateUrls.push(u);
       }
-    } catch {
-      resolved = null;
+    };
+
+    // Prioritize browser-resolved &local=true Invidious & Piped streams first (matched to client session/region),
+    // followed by Worker-resolved proxied URLs
+    let hintDuration = 0;
+    for (const item of directList) {
+      pushUnique(item.url);
+      if (!hintDuration && item.duration > 0) hintDuration = Number(item.duration);
+    }
+    if (workerData) {
+      if (Array.isArray(workerData.urls)) {
+        workerData.urls.forEach(pushUnique);
+      }
+      pushUnique(workerData.url);
+      if (!hintDuration && workerData.duration > 0) hintDuration = Number(workerData.duration);
     }
 
-    if (gen !== this.loadGeneration) return;
-
-    // Step 2: If Worker returned 503 or failed, try fast 2000ms browser CORS fallback
-    if (!resolved) {
-      resolved = await resolveDirectBrowserFallback(trackId);
-    }
-
-    if (gen !== this.loadGeneration) return;
-
-    if (resolved && resolved.url) {
+    if (candidateUrls.length > 0) {
       this.mode = "native";
-      this.nativeDurationHint = Number(resolved.duration || 0);
-      this.audio.src = resolved.url;
-      this.audio.volume = this.muted ? 0 : this.volume;
-      this.audio.load();
-      this.emitState({ buffering: false });
+      this.nativeDurationHint = hintDuration;
+      this.streamCandidates = candidateUrls;
+      this.streamIndex = 0;
+      this.applyCurrentStreamCandidate();
       return;
     }
 
-    // Step 3: Automatic fallback to YouTube IFrame (Mode 3)
+    // Step 3: Automatic fallback to YouTube IFrame (Mode 3) only if all sources returned empty
     await this.activateYouTubeFallback(trackId, gen);
+  }
+
+  applyCurrentStreamCandidate() {
+    const nextUrl = this.streamCandidates[this.streamIndex];
+    if (!nextUrl) return false;
+    this.audio.removeAttribute("crossorigin");
+    this.audio.src = nextUrl;
+    this.audio.volume = this.muted ? 0 : this.volume;
+    this.audio.load();
+    this.emitState({ buffering: this.wantAutoPlayOnRecover });
+    if (this.wantAutoPlayOnRecover) {
+      const p = this.audio.play();
+      if (p && typeof p.catch === "function") {
+        p.catch((err) => {
+          if (err && (err.name === "NotAllowedError" || err.name === "AbortError")) return;
+          if (this.mode === "native") {
+            this.advanceStreamOrFallback(this.loadGeneration);
+          }
+        });
+      }
+    }
+    return true;
+  }
+
+  advanceStreamOrFallback(gen) {
+    if (gen !== this.loadGeneration || this.mode !== "native" || !this.trackId) return;
+    this.streamIndex += 1;
+    if (this.streamIndex < this.streamCandidates.length) {
+      this.applyCurrentStreamCandidate();
+      return;
+    }
+    const resumeAutoPlay = this.wantAutoPlayOnRecover;
+    this.wantAutoPlayOnRecover = false;
+    this.activateYouTubeFallback(this.trackId, gen, resumeAutoPlay);
   }
 
   /**
@@ -419,7 +510,7 @@ export class HybridAudioPlayer {
     await this.load(this.trackId, this.meta);
   }
 
-  async activateYouTubeFallback(trackId, gen) {
+  async activateYouTubeFallback(trackId, gen, autoPlay = false) {
     if (gen !== this.loadGeneration) return;
     this.stopRaf();
     this.stopNativeAudio();
@@ -435,7 +526,11 @@ export class HybridAudioPlayer {
       if (gen !== this.loadGeneration || this.mode !== "youtube") return;
 
       if (this.ytPlayer && this.ytReady && typeof this.ytPlayer.cueVideoById === "function") {
-        this.ytPlayer.cueVideoById({ videoId: trackId, startSeconds: 0 });
+        if (autoPlay && typeof this.ytPlayer.loadVideoById === "function") {
+          this.ytPlayer.loadVideoById({ videoId: trackId, startSeconds: 0 });
+        } else {
+          this.ytPlayer.cueVideoById({ videoId: trackId, startSeconds: 0 });
+        }
         return;
       }
 
@@ -453,7 +548,7 @@ export class HybridAudioPlayer {
         height: "100%",
         videoId: trackId,
         playerVars: {
-          autoplay: 0,
+          autoplay: autoPlay ? 1 : 0,
           playsinline: 1,
           rel: 0,
           modestbranding: 1,
@@ -530,11 +625,17 @@ export class HybridAudioPlayer {
 
   play() {
     if (this.mode === "native" || this.mode === "local") {
+      if (this.mode === "native") this.wantAutoPlayOnRecover = true;
       const p = this.audio.play();
       if (p && typeof p.catch === "function") {
-        p.catch(() => {
+        p.catch((err) => {
+          // Do NOT drop to YouTube on autoplay gesture block or concurrent load abort
+          if (err && (err.name === "NotAllowedError" || err.name === "AbortError")) {
+            this.emitState({ buffering: false });
+            return;
+          }
           if (this.mode === "native" && this.trackId) {
-            this.activateYouTubeFallback(this.trackId, this.loadGeneration);
+            this.advanceStreamOrFallback(this.loadGeneration);
           }
         });
       }
@@ -548,6 +649,7 @@ export class HybridAudioPlayer {
   }
 
   pause() {
+    this.wantAutoPlayOnRecover = false;
     this.stopRaf();
     if (this.mode === "native" || this.mode === "local") {
       this.audio.pause();

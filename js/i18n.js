@@ -1,4 +1,4 @@
-import { STORAGE_LANG_KEY } from "./config.js?v=20261228c";
+import { STORAGE_LANG_KEY } from "./config.js?v=20261228d";
 
 export const SUPPORTED_LANGS = ["es", "en", "pt", "id", "ru"];
 
