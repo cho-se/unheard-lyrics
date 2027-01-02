@@ -27,5 +27,6 @@
 
 - **Sincronización en vivo**: Reproductor de YouTube integrado con seguimiento verso a verso en tiempo real y salto directo al hacer clic en cualquier línea.
 - **Shader WebGL ligero**: Fondo atmosférico vivo a `128×128` alimentado por los colores reales de la portada, con pausa automática en segundo plano y modo negro puro (`Shader: OFF`).
-- **Curaduría por votos**: La comunidad vota las mejores sincronizaciones para que la app Android de **Unheard** cargue siempre la versión mejor valorada.
+- **Curaduría por votos**: La comunidad vota las mejores sincronizaciones y la app Android de **Unheard** carga primero la mejor valorada.
+- **Conectado con la app**: Basta con subir la letra una vez. Unheard la encuentra por el enlace o por título y artista, aunque suene otro video de la misma canción; por eso conviene escribir bien ambos datos.
 - **Sesión única ligera**: Usa la misma llave `UNH-XXXX-XXXX` (`unheard_token`) sin correo ni contraseña.
